@@ -1,35 +1,6 @@
 # word-translator 划词翻译
 
-Electron + Node.js 划词翻译工具，多引擎 + 自动降级 + 免 key 开箱即用。
-
-## 引擎
-
-| 引擎 | key | 说明 |
-|---|---|---|
-| google-free（默认） | 不需要 | Google 网页版接口 `client=gtx`，需能访问 Google |
-| transmart | 不需要 | 腾讯交互翻译，国内直连，作为降级备选 |
-| google-official | 需要用户自己的 | Google Cloud Translation API v2，BYOK |
-
-## 使用
-
-```bash
-npm install
-npm start
-```
-
-1. 选中任意应用中的文字，按 `Alt+T` 弹出翻译窗口（Linux 依赖 `xdotool`：`sudo apt install xdotool`）。
-2. 托盘/窗口内设置：默认引擎、目标语言、热键、代理、官方 API key。
-
-## 注意
-
-- `google-free` / `transmart` 为非公开接口，随时可能失效，仅建议个人使用；商用请走官方 API（BYOK，勿把 key 打包进客户端）。
-- 大陆网络使用 google-free 需在设置中填写 HTTP 代理。
-
----
-
-## GNOME Shell 扩展（`ext/`）
-
-不用 Electron，划词、翻译、弹窗全部在 shell 进程里完成，Wayland 下照常工作。
+GNOME Shell 划词翻译扩展：划词、翻译、弹窗全部在 shell 进程内完成，Wayland / X11 下均可工作，免 key 开箱即用。
 
 ![长文本滚动](docs/screenshots/01-scroll.png)
 
@@ -54,7 +25,7 @@ Wayland 下装完要注销重登才会加载新代码（`disable()`/`enable()` �
 UUID=word-translator@你的用户名.github.io ./ext/package.sh   # 换 uuid 再打一版
 ```
 
-脚本只挑运行时文件（`metadata.json`、`extension.js`、`prefs.js`、`schemas/*.gschema.xml`、`LICENSE`），
+脚本只挑运行时文件（`metadata.json`、`extension.js`、`prefs.js`、`ai.js`、`schemas/*.gschema.xml`、`LICENSE`），
 `metadata.json` 直接放在 zip 根目录，不带 `gschemas.compiled`，打完自动跑官方审核工具 `shexli`
 （`ext/.venv-shexli` 里自带一份）。表单怎么填见 [docs/ego-upload.md](docs/ego-upload.md)。
 
@@ -66,10 +37,12 @@ UUID=word-translator@你的用户名.github.io ./ext/package.sh   # 换 uuid 再
 - 真实 `BUTTON_PRESS` 事件里 `event.get_source()` 是 `null`，命中判断得用 `global.stage.get_actor_at_pos`；
 - 弹窗里给文本区设了蓝色选中色，否则默认白底 + `#eee` 文字，选中后内容直接看不见。
 
-### 翻译引擎与网络
+## 翻译引擎与网络
 
-- **顺序**：Google 第一顺位，失败后自动降级腾讯；Google 失败后进入 5 分钟冷却（期间腾讯优先，不再白等超时），**改代理或填 key 会立刻重置冷却**，所以代理一开就会被重新用上。
-- **代理**：扩展设置里的「代理地址」优先；留空时自动跟随 GNOME 系统代理（手动模式）。Google 走代理，腾讯始终直连。
+- **引擎切换**：可在扩展设置中手动切换「Google 翻译（免 key，失败降级腾讯）」或「AI 大模型翻译」。
+- **AI 大模型**：支持 Google Gemini、OpenAI、Anthropic、DeepSeek、OpenRouter、硅基流动、百炼、智谱、Kimi、Groq、xAI、Ollama（本地）以及自定义 OpenAI / Anthropic / Gemini 兼容端点，支持在线获取并缓存模型列表或手动填写模型 ID。
+- **传统模式顺序**：Google 第一顺位，失败后自动降级腾讯；Google 失败后进入 5 分钟冷却（期间腾讯优先，不再白等超时），**改代理或填 key 会立刻重置冷却**，所以代理一开就会被重新用上。
+- **代理**：扩展设置里的「代理地址」优先；留空时自动跟随 GNOME 系统代理（手动模式）。Google 与远程 AI 走代理，腾讯与本地回环地址（如 Ollama）始终直连。
 - **腾讯**：`transmart.qq.com` 的证书 2026-10-11 过期了，curl 会退出码 60；扩展在**仅证书错误**时带 `-k` 重试一次，其它错误不降级安全校验。
 - **Google**：免费网页接口（`clients5.google.com`）对机房 IP / 代理出口会返回 `/sorry` 风控页，此时在设置里填 **Google 官方 API key**（`translation.googleapis.com` v2）即可稳定使用。
 - **试过的替代方案**：`freetrans-py`（`SyncTranslator`）内部就是 `translate_a/single` + TKK token，

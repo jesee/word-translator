@@ -15,6 +15,7 @@ import St from 'gi://St';
 
 import { Extension } from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import { getProxyArgs, translateWithAI } from './ai.js';
 
 const POLL_MS = 600;
 const QUIET_MS = 800;
@@ -197,24 +198,9 @@ export default class WordTranslatorExtension extends Extension {
     return `browser-chrome-125.0.0.0-${Date.now() * 1000}-${Math.floor(Math.random() * 1e10)}`;
   }
 
-  // 代理：扩展设置里填的优先；没填就看 GNOME 的「网络代理（手动）」。
-  // curl 不读 gsettings，所以这里自己把系统代理翻成 -x 参数。
-  _proxyArgs() {
-    const own = (this._settings.get_string('proxy') || '').trim();
-    if (own) return ['-x', own];
-
-    try {
-      const sys = new Gio.Settings({ schema_id: 'org.gnome.system.proxy' });
-      if (sys.get_string('mode') === 'manual') {
-        const https = new Gio.Settings({ schema_id: 'org.gnome.system.proxy.https' });
-        const host = https.get_string('host');
-        const port = https.get_int('port');
-        if (host && port > 0) return ['-x', `http://${host}:${port}`];
-      }
-    } catch (e) {
-      // 没有这个 schema 就当没配代理
-    }
-    return [];
+  // 代理：委托给共享模块 ai.js 的 getProxyArgs（支持本地地址直连 --noproxy *）
+  _proxyArgs(targetUrl = '') {
+    return getProxyArgs(this._settings, targetUrl);
   }
 
   async _translateGoogle(text, to, proxyArgs) {
@@ -295,6 +281,24 @@ export default class WordTranslatorExtension extends Extension {
 
   async _translate(text) {
     const to = this._settings.get_string('target-lang') || 'zh-CN';
+    const mode = this._settings.get_string('translation-engine') || 'google';
+
+    if (mode === 'ai') {
+      const providerId = this._settings.get_string('ai-provider') || 'gemini';
+      const baseUrl = this._settings.get_string('ai-base-url') || '';
+      const apiKey = this._settings.get_string('ai-api-key') || '';
+      const model = this._settings.get_string('ai-model') || '';
+      return translateWithAI({
+        providerId,
+        baseUrl,
+        apiKey,
+        model,
+        text,
+        targetLang: to,
+        proxyArgs: this._proxyArgs(baseUrl),
+      });
+    }
+
     const proxyArgs = this._proxyArgs();
 
     const google = { name: 'Google', run: () => this._translateGoogle(text, to, proxyArgs) };
@@ -334,7 +338,11 @@ export default class WordTranslatorExtension extends Extension {
       this._updateTranslation(r.text, r.engine);
     } catch (e) {
       console.warn('word-translator 翻译失败:', e.message);
-      this._updateTranslation(`翻译失败：${e.message}\n\n检查一下网络；连不上 Google 的话在扩展设置里填代理。`, 'error');
+      const isAi = (this._settings.get_string('translation-engine') || 'google') === 'ai';
+      const hint = isAi
+        ? '检查 AI 接口地址、API Key、模型 ID 或网络/代理设置。'
+        : '检查一下网络；连不上 Google 的话在扩展设置里填代理。';
+      this._updateTranslation(`翻译失败：${e.message}\n\n${hint}`, 'error');
     } finally {
       this._translating = false;
     }

@@ -28,7 +28,7 @@ STAGE="$(mktemp -d)"
 trap 'rm -rf "$STAGE"' EXIT
 
 # 1) 只挑运行时文件
-cp "$SRC/metadata.json" "$SRC/extension.js" "$SRC/prefs.js" "$STAGE/"
+cp "$SRC/metadata.json" "$SRC/extension.js" "$SRC/prefs.js" "$SRC/ai.js" "$STAGE/"
 [ -f "$SRC/stylesheet.css" ] && cp "$SRC/stylesheet.css" "$STAGE/"
 [ -f "$HERE/../LICENSE" ] && cp "$HERE/../LICENSE" "$STAGE/"
 mkdir -p "$STAGE/schemas"
@@ -67,7 +67,7 @@ fi
 # 4) 打平打 zip：文件直接躺在根目录
 mkdir -p "$OUT_DIR"
 rm -f "$ZIP"
-FILES=(metadata.json extension.js prefs.js)
+FILES=(metadata.json extension.js prefs.js ai.js)
 [ -f "$STAGE/stylesheet.css" ] && FILES+=(stylesheet.css)
 [ -f "$STAGE/LICENSE" ] && FILES+=(LICENSE)
 FILES+=("schemas/$(basename "$(ls "$STAGE"/schemas/*.gschema.xml | head -1)")")
